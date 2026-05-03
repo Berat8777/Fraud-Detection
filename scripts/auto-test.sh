@@ -1,32 +1,71 @@
 #!/bin/bash
 
+# Varsayılan değerler
+DURATION=60
+RATE=1
+ANOMALY_CHANCE=10
+
+# Komut satırı argümanlarını ayrıştır
+for i in "$@"; do
+  case $i in
+    --duration=*)
+      DURATION="${i#*=}"
+      shift
+      ;;
+    --rate=*)
+      RATE="${i#*=}"
+      shift
+      ;;
+    --anomaly-chance=*)
+      ANOMALY_CHANCE="${i#*=}"
+      shift
+      ;;
+    *)
+      # Bilinmeyen opsiyon
+      ;;
+  esac
+done
+
+echo "🚀 Otomatik Veri Simülatörü Başlıyor..."
+echo "Süre: $DURATION saniye | Hız: Saniyede $RATE istek | Anomali İhtimali: %$ANOMALY_CHANCE"
+echo "---------------------------------------------------------"
+
 CITIES=("Istanbul" "Ankara" "Izmir" "Antalya" "Bursa")
 USERS=("ali_berat" "ahmet_y" "ayse_k" "hacker_99" "mehmet_b")
 
-echo "🚀 Otomatik Veri Simülatörü Başlıyor... (Durdurmak için CTRL+C)"
-echo "---------------------------------------------------------"
+END_TIME=$((SECONDS + DURATION))
 
-while true; do
-  # Rastgele kullanıcı, şehir ve 10 ile 5000 arasında tutar seçimi
-  USER=${USERS[$RANDOM % ${#USERS[@]}]}
-  CITY=${CITIES[$RANDOM % ${#CITIES[@]}]}
-  AMOUNT=$(( ( RANDOM % 5000 ) + 10 ))
-  TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+while [ $SECONDS -lt $END_TIME ]; do
+  for (( i=1; i<=RATE; i++ )); do
+    USER=${USERS[$RANDOM % ${#USERS[@]}]}
+    CITY=${CITIES[$RANDOM % ${#CITIES[@]}]}
+    TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    
+    # Anomali ihtimalini hesapla
+    ROLL=$(( RANDOM % 100 ))
+    if [ $ROLL -lt $ANOMALY_CHANCE ]; then
+        # Anomali: Çok yüksek tutar
+        AMOUNT=$(( ( RANDOM % 10000 ) + 5000 ))
+        USER="hacker_99"
+    else
+        # Normal işlem
+        AMOUNT=$(( ( RANDOM % 500 ) + 10 ))
+    fi
 
-  # Hız kuralını test etmek için hacker_99 hep aynı anda çok işlem yapsın
-  if [ "$USER" == "hacker_99" ]; then
-      AMOUNT=$(( ( RANDOM % 10000 ) + 5000 ))
-  fi
+    curl -s -X 'POST' \
+      'http://localhost:8000/api/transaction' \
+      -H 'Content-Type: application/json' \
+      -d "{
+      \"user_id\": \"$USER\",
+      \"amount\": $AMOUNT,
+      \"location\": \"$CITY\",
+      \"timestamp\": \"$TIMESTAMP\"
+    }" > /dev/null
 
-  curl -s -X 'POST'     'http://localhost:8000/api/transaction'     -H 'Content-Type: application/json'     -d "{
-    \"user_id\": \"$USER\",
-    \"amount\": $AMOUNT,
-    \"location\": \"$CITY\",
-    \"timestamp\": \"$TIMESTAMP\"
-  }" > /dev/null
-
-  echo "Veri Gönderildi: $USER | $AMOUNT ₺ | $CITY"
+    echo "Veri Gönderildi: $USER | $AMOUNT ₺ | $CITY"
+  done
   
-  # Her işlem arası 0.5 ile 2 saniye arası bekle (Gerçekçilik için)
-  sleep $(( ( RANDOM % 2 ) + 1 ))
+  sleep 1
 done
+
+echo "✅ Test tamamlandı."
