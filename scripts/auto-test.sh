@@ -1,11 +1,9 @@
 #!/bin/bash
 
-# Varsayılan değerler
 DURATION=60
 RATE=1
 ANOMALY_CHANCE=10
 
-# Komut satırı argümanlarını ayrıştır
 for i in "$@"; do
   case $i in
     --duration=*)
@@ -21,7 +19,6 @@ for i in "$@"; do
       shift
       ;;
     *)
-      # Bilinmeyen opsiyon
       ;;
   esac
 done
@@ -41,14 +38,11 @@ while [ $SECONDS -lt $END_TIME ]; do
     CITY=${CITIES[$RANDOM % ${#CITIES[@]}]}
     TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     
-    # Anomali ihtimalini hesapla
     ROLL=$(( RANDOM % 100 ))
     if [ $ROLL -lt $ANOMALY_CHANCE ]; then
-        # Anomali: Çok yüksek tutar
         AMOUNT=$(( ( RANDOM % 10000 ) + 5000 ))
         USER="hacker_99"
     else
-        # Normal işlem
         AMOUNT=$(( ( RANDOM % 500 ) + 10 ))
     fi
 
