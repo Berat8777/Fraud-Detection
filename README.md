@@ -1,5 +1,7 @@
 # Kartaca - Gerçek Zamanlı E-Ticaret Anomali (Fraud) Tespit Sistemi
 
+🌍 *[Read this documentation in English](README_EN.md)*
+
 Bu proje, e-ticaret platformlarında gerçekleşen finansal işlemleri gerçek zamanlı olarak analiz eden, anomali (fraud) tespiti yapan ve sonuçları canlı bir dashboard üzerinden sunan bir mikroservis mimarisidir. Kartaca staj programı vaka çalışması kapsamında geliştirilmiştir.
 
 ## 🚀 Kullanılan Teknolojiler
