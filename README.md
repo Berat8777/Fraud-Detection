@@ -1,4 +1,4 @@
-# Kartaca - Gerçek Zamanlı E-Ticaret Anomali (Fraud) Tespit Sistemi
+Gerçek Zamanlı E-Ticaret Anomali (Fraud) Tespit Sistemi
 
 🌍 *[Read this documentation in English](README_EN.md)*
 
