@@ -60,7 +60,7 @@ export default function App() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <ShieldAlert className="text-red-500" size={32} />
-            Kartaca Gerçek Zamanlı Fraud Tespit
+            Gerçek Zamanlı Fraud Tespit
           </h1>
           <p className="text-gray-400 mt-1">E-Ticaret Anomali İzleme Paneli</p>
         </div>

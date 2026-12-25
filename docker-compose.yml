@@ -1,10 +1,10 @@
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: kartaca_postgres
+    container_name: fraud-detection-postgres
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: fraud_db
     ports:
       - "5432:5432"
@@ -16,10 +16,10 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.12-management-alpine
-    container_name: kartaca_rabbitmq
+    container_name: fraud-detection-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: secretpassword
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -31,7 +31,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: kartaca_redis
+    container_name: fraud-detection-redis
     ports:
       - "6379:6379"
     healthcheck:
@@ -42,21 +42,25 @@ services:
 
   api:
     build: ./backend/api
-    container_name: kartaca_api
+    container_name: fraud-detection-api
     ports:
       - "8000:8000"
     environment:
       - RABBITMQ_HOST=rabbitmq
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
     depends_on:
       rabbitmq:
         condition: service_healthy 
         
   worker:
     build: ./backend/worker
-    container_name: kartaca_worker
+    container_name: fraud-detection-worker
     environment:
       - RABBITMQ_HOST=rabbitmq
       - REDIS_HOST=redis
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -65,17 +69,18 @@ services:
    
   mcp_server:
     build: ./backend/mcp
-    container_name: kartaca_mcp
+    container_name: fraud-detection-mcp
     ports:
       - "8001:8001"
     environment:
       - DB_HOST=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
   frontend:
     build: ./frontend
-    container_name: kartaca_frontend
+    container_name: fraud-detection-frontend
     ports:
       - "5173:5173"
     environment:

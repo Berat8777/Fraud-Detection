@@ -30,6 +30,9 @@ To run the system, you must have Docker and Docker Compose installed on your mac
 git clone https://github.com/Berat8777/Fraud-Detection.git
 cd Fraud-Detection
 
+# Create your .env file and set your own passwords in it
+cp .env.example .env
+
 # Start all services with a single command
 docker-compose up -d --build
 ```

@@ -9,7 +9,7 @@ DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PARAMS = {
     "dbname": "fraud_db",
     "user": "admin",
-    "password": "secretpassword",
+    "password": os.environ["POSTGRES_PASSWORD"],
     "host": DB_HOST
 }
 
@@ -17,7 +17,7 @@ def get_db_connection():
     return psycopg2.connect(**DB_PARAMS)
 
 
-mcp = FastMCP("Kartaca Fraud Detection MCP")
+mcp = FastMCP("Fraud Detection MCP")
 
 @mcp.tool()
 def get_recent_frauds(hours: int = 24) -> str:

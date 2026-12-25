@@ -9,7 +9,7 @@ import json
 import os
 import asyncio
 
-app = FastAPI(title="Kartaca Fraud Detection API")
+app = FastAPI(title="Fraud Detection API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,7 +23,10 @@ RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "rabbitmq")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 DB_HOST = os.getenv("DB_HOST", "postgres")
 
-DB_PARAMS = {"dbname": "fraud_db", "user": "admin", "password": "secretpassword", "host": DB_HOST}
+POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
+RABBITMQ_PASSWORD = os.environ["RABBITMQ_PASSWORD"]
+
+DB_PARAMS = {"dbname": "fraud_db", "user": "admin", "password": POSTGRES_PASSWORD, "host": DB_HOST}
 
 class Transaction(BaseModel):
     user_id: str
@@ -33,7 +36,7 @@ class Transaction(BaseModel):
 
 def get_rabbitmq_channel():
     try:
-        credentials = pika.PlainCredentials('admin', 'secretpassword')
+        credentials = pika.PlainCredentials('admin', RABBITMQ_PASSWORD)
         parameters = pika.ConnectionParameters(RABBITMQ_HOST, 5672, '/', credentials)
         connection = pika.BlockingConnection(parameters)
         channel = connection.channel()

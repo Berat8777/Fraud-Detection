@@ -30,6 +30,9 @@ Sistemi ayağa kaldırmak için bilgisayarınızda Docker ve Docker Compose kuru
 git clone https://github.com/Berat8777/Fraud-Detection.git
 cd Fraud-Detection
 
+# .env dosyasını oluşturun ve içine kendi şifrelerinizi yazın
+cp .env.example .env
+
 # Tüm servisleri tek komutla başlatın
 docker-compose up -d --build
 ```

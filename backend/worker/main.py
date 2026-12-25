@@ -9,6 +9,7 @@ import psycopg2
 
 RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "localhost")
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+RABBITMQ_PASSWORD = os.environ["RABBITMQ_PASSWORD"]
 
 r = redis.Redis(host=REDIS_HOST, port=6379, db=0, decode_responses=True)
 
@@ -32,7 +33,7 @@ CITIES = {
 DB_PARAMS = {
     "dbname": "fraud_db",
     "user": "admin",
-    "password": "secretpassword",
+    "password": os.environ["POSTGRES_PASSWORD"],
     "host": "postgres"
 }
 
@@ -172,7 +173,7 @@ def save_to_db(transaction, is_fraud, reasons):
 def start_worker():
     while True:
         try:
-            credentials = pika.PlainCredentials('admin', 'secretpassword')
+            credentials = pika.PlainCredentials('admin', RABBITMQ_PASSWORD)
             parameters = pika.ConnectionParameters(RABBITMQ_HOST, 5672, '/', credentials)
             connection = pika.BlockingConnection(parameters)
             channel = connection.channel()
