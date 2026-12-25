@@ -27,8 +27,8 @@ Sistemi ayağa kaldırmak için bilgisayarınızda Docker ve Docker Compose kuru
 
 ```bash
 # Projeyi klonlayın
-git clone <sizin-repo-linkiniz>
-cd kartaca-fraud-detection
+git clone https://github.com/Berat8777/Fraud-Detection.git
+cd Fraud-Detection
 
 # Tüm servisleri tek komutla başlatın
 docker-compose up -d --build
