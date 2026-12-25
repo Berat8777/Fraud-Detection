@@ -1,53 +1,53 @@
-Gerçek Zamanlı E-Ticaret Anomali (Fraud) Tespit Sistemi
+# Real-Time E-Commerce Fraud Detection System
 
-🌍 *[Read this documentation in English](README_EN.md)*
+🇹🇷 [Türkçe oku](README.tr.md)
 
-Bu proje, e-ticaret platformlarında gerçekleşen finansal işlemleri gerçek zamanlı olarak analiz eden, anomali (fraud) tespiti yapan ve sonuçları canlı bir dashboard üzerinden sunan bir mikroservis mimarisidir. Kartaca staj programı vaka çalışması kapsamında geliştirilmiştir.
+This project is a microservice-based architecture designed to analyze financial transactions on e-commerce platforms in real-time, detect anomalies (fraud), and present the results on a live dashboard. It was developed as part of the Kartaca internship program case study.
 
-## 🚀 Kullanılan Teknolojiler
+## 🚀 Technologies Used
 
 * **Backend:** Python, FastAPI
 * **Message Broker:** RabbitMQ
 * **Cache & Pub/Sub:** Redis
 * **Database:** PostgreSQL
 * **Frontend:** React, Vite, Tailwind CSS v4, Recharts
-* **Yapay Zeka Entegrasyonu:** Model Context Protocol (MCP) Server
+* **AI Integration:** Model Context Protocol (MCP) Server
 * **DevOps:** Docker & Docker Compose
 
-## ⚙️ Sistem Mimarisi
+## ⚙️ System Architecture
 
-1.  **API Servisi:** Dışarıdan gelen işlemleri karşılar ve RabbitMQ kuyruğuna iletir.
-2.  **Worker Servisi:** Kuyruktaki işlemleri tüketir, Redis üzerinde hız (velocity), tutar (amount) ve konum (location) kurallarını işletir. Sonucu PostgreSQL'e kaydeder ve Redis Pub/Sub üzerinden yayınlar.
-3.  **Frontend (React):** API üzerinden SSE (Server-Sent Events) ile canlı verileri dinler ve anlık olarak arayüzde (grafikler ve uyarı panelleri) render eder.
-4.  **MCP Server:** Claude vb. yapay zeka ajanlarının sistemdeki fraud verilerini sorgulayabilmesi için standardize edilmiş uç noktalar sunar.
+1.  **API Service:** Receives incoming transactions and forwards them to the RabbitMQ queue.
+2.  **Worker Service:** Consumes transactions from the queue, applies velocity, amount, and location rules using Redis. Saves the results to PostgreSQL and broadcasts them via Redis Pub/Sub.
+3.  **Frontend (React):** Listens to live data from the API via SSE (Server-Sent Events) and renders it instantly on the dashboard (charts and alert panels).
+4.  **MCP Server:** Provides standardized endpoints for AI agents (e.g., Claude) to query and analyze fraud data within the system.
 
-## 🛠️ Kurulum ve Çalıştırma
+## 🛠️ Setup and Execution
 
-Sistemi ayağa kaldırmak için bilgisayarınızda Docker ve Docker Compose kurulu olmalıdır.
+To run the system, you must have Docker and Docker Compose installed on your machine.
 
 ```bash
-# Projeyi klonlayın
+# Clone the repository
 git clone https://github.com/Berat8777/Fraud-Detection.git
 cd Fraud-Detection
 
-# Tüm servisleri tek komutla başlatın
+# Start all services with a single command
 docker-compose up -d --build
 ```
 
-## 🧪 Servis Erişim Noktaları
+## 🧪 Service Endpoints
 
 * **Frontend Dashboard:** `http://localhost:5173`
 * **API Swagger UI:** `http://localhost:8000/docs`
 * **MCP Server (SSE):** `http://localhost:8001`
 
-## 📊 Test Scriptleri
+## 📊 Test Scripts
 
-Sistemin gerçek zamanlı yeteneklerini test etmek için projenin kök dizininde bulunan scriptleri kullanabilirsiniz:
+To test the real-time capabilities of the system, you can use the scripts in the `scripts` folder:
 
 ```bash
-# Tekil manuel işlem göndermek için:
+# To send a single manual transaction:
 ./scripts/manual-input.sh user_1 500 Istanbul
 
-# Kesintisiz, rastgele veri akışı simülasyonu için:
+# For a continuous, random data flow simulation:
 ./scripts/auto-test.sh
 ```
