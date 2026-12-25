@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt uvicorn starlette
 COPY . .
 
 
-ENV HOST="0.0.0.0"
-ENV PORT="8001"
+ENV FASTMCP_HOST="0.0.0.0"
+ENV FASTMCP_PORT="8001"
 
 CMD ["python", "main.py"]
