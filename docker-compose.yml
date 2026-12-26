@@ -1,89 +1,111 @@
+# All ports are bound to 127.0.0.1: only this machine can connect.
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: fraud-detection-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: fraud_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d fraud_db"]
+      # Over TCP, because the temporary server that runs schema.sql only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U admin -d fraud_db"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   rabbitmq:
-    image: rabbitmq:3.12-management-alpine
-    container_name: fraud-detection-rabbitmq
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    # RabbitMQ stores its data under the host name, so it has to stay the same.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: rabbitmq-diagnostics -q ping
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: fraud-detection-redis
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    environment:
+      # Used by redis-cli in the health check
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   api:
     build: ./backend/api
-    container_name: fraud-detection-api
+    restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - RABBITMQ_HOST=rabbitmq
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      API_KEY: ${API_KEY:?set API_KEY in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
-      rabbitmq:
-        condition: service_healthy 
-        
-  worker:
-    build: ./backend/worker
-    container_name: fraud-detection-worker
-    environment:
-      - RABBITMQ_HOST=rabbitmq
-      - REDIS_HOST=redis
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-    depends_on:
+      postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
       redis:
         condition: service_healthy
-   
-  mcp_server:
-    build: ./backend/mcp
-    container_name: fraud-detection-mcp
-    ports:
-      - "8001:8001"
+
+  worker:
+    build: ./backend/worker
+    restart: unless-stopped
     environment:
-      - DB_HOST=postgres
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mcp_server:
+    build: ./backend/mcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      MCP_TOKEN: ${MCP_TOKEN:?set MCP_TOKEN in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   frontend:
     build: ./frontend
-    container_name: fraud-detection-frontend
+    restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:8080"
     environment:
-      - CHOKIDAR_USEPOLLING=true
+      # nginx adds the key to the dashboard's requests, the browser never sees it.
+      API_KEY: ${API_KEY}
     depends_on:
       - api
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
