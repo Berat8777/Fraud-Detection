@@ -1,5 +1,13 @@
 #!/bin/bash
 
+# API anahtarını proje klasöründeki .env dosyasından oku
+ENV_FILE="$(dirname "$0")/../.env"
+API_KEY="${API_KEY:-$(sed -n 's/^API_KEY=//p' "$ENV_FILE" 2>/dev/null)}"
+if [ -z "$API_KEY" ]; then
+    echo "API_KEY bulunamadı. Önce .env dosyasını oluşturun."
+    exit 1
+fi
+
 DURATION=60
 RATE=1
 ANOMALY_CHANCE=10
@@ -34,29 +42,35 @@ END_TIME=$((SECONDS + DURATION))
 
 while [ $SECONDS -lt $END_TIME ]; do
   for (( i=1; i<=RATE; i++ )); do
-    USER=${USERS[$RANDOM % ${#USERS[@]}]}
-    CITY=${CITIES[$RANDOM % ${#CITIES[@]}]}
+    # Normal işlemler kullanıcının kendi şehrinden gelir
+    INDEX=$(( RANDOM % ${#USERS[@]} ))
+    USER=${USERS[$INDEX]}
+    CITY=${CITIES[$INDEX]}
     TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     
     ROLL=$(( RANDOM % 100 ))
     if [ $ROLL -lt $ANOMALY_CHANCE ]; then
         AMOUNT=$(( ( RANDOM % 10000 ) + 5000 ))
         USER="hacker_99"
+        CITY=${CITIES[$RANDOM % ${#CITIES[@]}]}
     else
         AMOUNT=$(( ( RANDOM % 500 ) + 10 ))
     fi
 
-    curl -s -X 'POST' \
+    if curl -sf -X 'POST' \
       'http://localhost:8000/api/transaction' \
+      -H "X-API-Key: $API_KEY" \
       -H 'Content-Type: application/json' \
       -d "{
       \"user_id\": \"$USER\",
       \"amount\": $AMOUNT,
       \"location\": \"$CITY\",
       \"timestamp\": \"$TIMESTAMP\"
-    }" > /dev/null
-
-    echo "Veri Gönderildi: $USER | $AMOUNT ₺ | $CITY"
+    }" > /dev/null; then
+      echo "Veri Gönderildi: $USER | $AMOUNT ₺ | $CITY"
+    else
+      echo "Gönderilemedi: $USER | $AMOUNT ₺ | $CITY"
+    fi
   done
   
   sleep 1

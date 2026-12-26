@@ -1,15 +1,14 @@
-FROM python:3.10-slim
+FROM python:3.13-slim
 
 WORKDIR /app
 
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-RUN pip install --no-cache-dir -r requirements.txt uvicorn starlette
+COPY *.py .
 
-COPY . .
+RUN useradd --no-create-home app
+USER app
 
-
-ENV FASTMCP_HOST="0.0.0.0"
-ENV FASTMCP_PORT="8001"
-
+EXPOSE 8001
 CMD ["python", "main.py"]

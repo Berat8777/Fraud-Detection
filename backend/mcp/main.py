@@ -1,87 +1,108 @@
-from mcp.server.fastmcp import FastMCP
-import psycopg2
+import logging
 import os
-from datetime import datetime, timedelta
+import secrets
+from typing import Annotated
 
+import psycopg2
+import uvicorn
+from mcp.server.mcpserver import MCPServer
+from pydantic import Field
+from starlette.responses import JSONResponse
 
-DB_HOST = os.getenv("DB_HOST", "localhost")
+log = logging.getLogger("uvicorn.error")
 
+MCP_TOKEN = os.environ["MCP_TOKEN"]
 DB_PARAMS = {
     "dbname": "fraud_db",
     "user": "admin",
     "password": os.environ["POSTGRES_PASSWORD"],
-    "host": DB_HOST
+    "host": os.getenv("DB_HOST", "postgres"),
+    "port": os.getenv("DB_PORT", "5432"),
+    "connect_timeout": 5,
+    # Yapay zeka araçları yalnızca okuyabilir.
+    "options": "-c default_transaction_read_only=on",
 }
+DB_ERROR = "Veritabanına şu an ulaşılamıyor."
 
-def get_db_connection():
-    return psycopg2.connect(**DB_PARAMS)
+mcp = MCPServer("Fraud Detection MCP")
 
 
-mcp = FastMCP("Fraud Detection MCP")
+def query(sql: str, params: tuple):
+    connection = psycopg2.connect(**DB_PARAMS)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            return cursor.fetchall()
+    finally:
+        connection.close()
+
 
 @mcp.tool()
-def get_recent_frauds(hours: int = 24) -> str:
-    
+def get_recent_frauds(hours: Annotated[int, Field(ge=1, le=720)] = 24) -> str:
+    """Son saatlerde fraud olarak işaretlenen işlemleri listeler (en yeni 100 kayıt)."""
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        
-        cur.execute("""
-            SELECT user_id, amount, location, timestamp, reasons 
-            FROM transactions 
-            WHERE is_fraud = TRUE 
-            AND timestamp >= NOW() - INTERVAL '%s hours'
-            ORDER BY timestamp DESC
-        """, (hours,))
-        
-        rows = cur.fetchall()
-        conn.close()
-        
-        if not rows:
-            return f"Son {hours} saat içinde fraud işlemi bulunamadı. Sistem temiz."
-            
-        result = f"🚨 Son {hours} Saat İçindeki Fraud Raporu:\n\n"
-        for r in rows:
-            result += f"- User: {r[0]} | Tutar: {r[1]} TRY | Konum: {r[2]}\n  Zaman: {r[3]}\n  Neden: {r[4]}\n\n"
-        return result
-    except Exception as e:
-        return f"Veritabanı hatası oluştu: {str(e)}"
+        rows = query(
+            "SELECT user_id, amount, location, timestamp, reasons FROM transactions"
+            " WHERE is_fraud AND timestamp >= NOW() - make_interval(hours => %s)"
+            " ORDER BY timestamp DESC LIMIT 100",
+            (hours,),
+        )
+    except psycopg2.Error as exc:
+        log.error("Veritabanı hatası: %s", exc)
+        return DB_ERROR
+
+    if not rows:
+        return f"Son {hours} saat içinde fraud işlemi bulunamadı."
+
+    lines = [f"Son {hours} saat içindeki fraud işlemleri:"]
+    for user_id, amount, location, timestamp, reasons in rows:
+        lines.append(f"- User: {user_id} | Tutar: {amount} TRY | Konum: {location}\n"
+                     f"  Zaman: {timestamp:%Y-%m-%d %H:%M:%S %Z}\n  Neden: {reasons}")
+    return "\n".join(lines)
 
 
 @mcp.tool()
 def check_user_status(user_id: str) -> str:
-    
+    """Bir kullanıcının son 10 işlemini ve bunların kaçının fraud olduğunu gösterir."""
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        
-        
-        cur.execute("""
-            SELECT amount, location, timestamp, is_fraud 
-            FROM transactions 
-            WHERE user_id = %s 
-            ORDER BY timestamp DESC LIMIT 10
-        """, (user_id,))
-        
-        rows = cur.fetchall()
-        conn.close()
-        
-        if not rows:
-            return f"Sistemde {user_id} kullanıcısı için hiçbir işlem geçmişi bulunamadı."
-            
-        
-        fraud_count = sum(1 for r in rows if r[3] is True)
-        risk_status = "🔴 YÜKSEK RİSK (İnceleme Gerekli)" if fraud_count > 0 else "🟢 GÜVENLİ"
-        
-        result = f"👤 Kullanıcı Profili: {user_id}\n🛡️ Risk Durumu: {risk_status}\n\nSon İşlem Geçmişi:\n"
-        for r in rows:
-            durum = "FRAUD" if r[3] else "TEMİZ"
-            result += f"- {r[2]} bölgesinden {r[0]} TRY harcama. ({r[3]}) -> Durum: {durum}\n"
-        return result
-    except Exception as e:
-        return f"Veritabanı hatası oluştu: {str(e)}"
+        rows = query(
+            "SELECT amount, location, timestamp, is_fraud FROM transactions"
+            " WHERE user_id = %s ORDER BY timestamp DESC LIMIT 10",
+            (user_id.replace("\x00", ""),),
+        )
+    except psycopg2.Error as exc:
+        log.error("Veritabanı hatası: %s", exc)
+        return DB_ERROR
+
+    if not rows:
+        return f"{user_id} kullanıcısı için işlem geçmişi bulunamadı."
+
+    fraud_count = sum(is_fraud for *_, is_fraud in rows)
+    lines = [f"Kullanıcı: {user_id}", f"Son {len(rows)} işlemin {fraud_count} tanesi fraud olarak işaretlendi.", ""]
+    for amount, location, timestamp, is_fraud in rows:
+        lines.append(f"- {timestamp:%Y-%m-%d %H:%M:%S %Z} | {location} | {amount} TRY | {'FRAUD' if is_fraud else 'TEMİZ'}")
+    return "\n".join(lines)
+
+
+class RequireToken:
+    """'Authorization: Bearer <MCP_TOKEN>' başlığı olmayan istekleri reddeder."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            header = dict(scope["headers"]).get(b"authorization", b"")
+            if not secrets.compare_digest(header, f"Bearer {MCP_TOKEN}".encode()):
+                await JSONResponse({"error": "Unauthorized"}, status_code=401)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def create_app():
+    # Varsayılan ayar, tarayıcı saldırılarına karşı yalnızca localhost adresini kabul eder.
+    return RequireToken(mcp.streamable_http_app(stateless_http=True, json_response=True))
+
 
 if __name__ == "__main__":
-    
-    mcp.run(transport='sse')
+    uvicorn.run(create_app(), host="0.0.0.0", port=8001)
