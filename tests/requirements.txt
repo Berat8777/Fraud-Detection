@@ -2,5 +2,5 @@
 -r ../backend/worker/requirements.txt
 -r ../backend/mcp/requirements.txt
 pytest==9.2.0
-httpx2==2.18.2
-fakeredis==2.42.0
+httpx2==2.18.4
+fakeredis==2.42.1
